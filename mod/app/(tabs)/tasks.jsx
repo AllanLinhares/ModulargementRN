@@ -1,13 +1,7 @@
 import { ThemeContext } from "@/context/ThemeContext.jsx";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useContext, useEffect, useState } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View
-} from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Inter_500Medium, useFonts } from "@expo-google-fonts/inter";
@@ -17,7 +11,7 @@ import Animated, { LinearTransition } from "react-native-reanimated";
 
 import Octicons from "@expo/vector-icons/Octicons";
 
-import { data } from "@/data/todos";
+const API_URL = "http://localhost:8001/tarefas";
 
 export const useTheme = () => useContext(ThemeContext);
 
@@ -33,19 +27,13 @@ export default function Index() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const jsonValue = await AsyncStorage.getItem("TodoApp");
-        const storageTodos = jsonValue != null ? JSON.parse(jsonValue) : null;
-
-        if (storageTodos && storageTodos.length) {
-          setTodos(storageTodos.sort((a, b) => b.id - a.id));
-        } else {
-          setTodos(data.sort((a, b) => b.id - a.id));
-        }
+        const response = await fetch(API_URL);
+        const data = await response.json();
+        setTodos(data);
       } catch (e) {
         console.error(e);
       }
     };
-
     fetchData();
   }, []);
 
@@ -68,24 +56,48 @@ export default function Index() {
 
   const styles = createStyles(theme, colorScheme);
 
-  const addTodo = () => {
+  const addTodo = async () => {
     if (text.trim()) {
-      const newId = todos.length > 0 ? todos[0].id + 1 : 1;
-      setTodos([{ id: newId, title: text, completed: false }, ...todos]);
-      setText("");
+      try {
+        const response = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: text,
+            completed: false,
+          }),
+        });
+        const newTodo = await response.json();
+        setTodos([newTodo, ...todos]);
+        setText("");
+      } catch (e) {
+        console.error(e);
+      }
     }
   };
 
-  const toggleTodo = (id) => {
-    setTodos(
-      todos.map((todo) =>
-        todo.id === id ? { ...todo, completed: !todo.completed } : todo,
-      ),
-    );
+  const toggleTodo = async (id) => {
+    const todo = todos.find((t) => t.id === id);
+    try {
+      const response = await fetch(`${API_URL}/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...todo, completed: !todo.completed }),
+      });
+      const updated = await response.json();
+      setTodos(todos.map((t) => (t.id === id ? updated : t)));
+    } catch (e) {
+      console.error(e);
+    }
   };
 
-  const removeTodo = (id) => {
-    setTodos(todos.filter((todo) => todo.id !== id));
+  const removeTodo = async (id) => {
+    try {
+      await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+      setTodos(todos.filter((t) => t.id !== id));
+    } catch (e) {
+      console.error(e);
+    }
   };
 
   const renderItem = ({ item }) => (

@@ -1,113 +1,128 @@
-import {
-  GoogleSignin,
-  isSuccessResponse,
-} from "@react-native-google-signin/google-signin";
 import { useEffect, useState } from "react";
 import {
-  Button,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  View,
 } from "react-native";
 
-import {
-  ModuloDashboard,
-  modulosDisponiveis,
-} from "../modules/moduloState";
-import { ModuleSelector } from "../modules/ModuleSelector";
+const API_URL = "http://localhost:8001/login";
 
-GoogleSignin.configure({
-  iosClientId:
-    "544777953239-3j817hg27ifuvdgdcb96e2imjd7er0ro.apps.googleusercontent.com",
-});
+// GoogleSignin.configure({
+//   iosClientId:
+//     "544777953239-3j817hg27ifuvdgdcb96e2imjd7er0ro.apps.googleusercontent.com",
+// });
 
 export default function HomeScreen() {
-  const [email, setEmail] = useState("");
+  const [usuario, setUsuario] = useState("");
   const [senha, setSenha] = useState("");
   const [auth, setAuth] = useState(null);
-  const [estadoAtual, setEstadoAtual] = useState(new ModuloDashboard());
-  const [selectedModuleId, setSelectedModuleId] = useState("dashboard");
+  const [userInfo, setUserInfo] = useState(null);
+
+  // const [estadoAtual, setEstadoAtual] = useState(new ModuloDashboard());
+  // const [selectedModuleId, setSelectedModuleId] = useState("dashboard");
+
+  // useEffect(() => {
+  //   if (auth) {
+  //     estadoAtual.carregarDados();
+  //   }
+  // }, [auth, estadoAtual]);
 
   useEffect(() => {
-    if (auth) {
-      estadoAtual.carregarDados();
-    }
-  }, [auth, estadoAtual]);
-
-  async function handleGoogleSignIn() {
-    try {
-      await GoogleSignin.hasPlayServices();
-      const response = await GoogleSignin.signIn();
-
-      if (isSuccessResponse(response)) {
-        setAuth(response.data);
+    const fetchUser = async () => {
+      if (auth?.access_token) {
+        const response = await fetch(`${API_URL}/users/me`, {
+          headers: { Authorization: `Bearer ${auth.access_token}` },
+        });
+        const userData = await response.json();
+        setUserInfo(userData);
       }
+    };
+    fetchUser();
+  }, [auth]);
+
+  // async function handleGoogleSignIn() {
+  //   try {
+  //     await GoogleSignin.hasPlayServices();
+  //     const response = await GoogleSignin.signIn();
+
+  //     if (isSuccessResponse(response)) {
+  //       setAuth(response.data);
+  //     }
+  //   } catch (error) {
+  //     console.log(error);
+  //   }
+  // }
+
+  // function handleSelectModule(option) {
+  //   setEstadoAtual(option.state);
+  //   setSelectedModuleId(option.id);
+  // }
+
+  async function handleLogin() {
+    try {
+      const response = await fetch(`${API_URL}/token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: `username=${encodeURIComponent(usuario)}&password=${encodeURIComponent(senha)}`,
+      });
+
+      if (!response.ok) {
+        throw new Error("Credenciais inválidas");
+      }
+
+      const data = await response.json();
+      setAuth(data); // guarda o token JWT
     } catch (error) {
-      console.log(error);
+      console.error(error);
     }
   }
-
-  function handleSelectModule(option) {
-    setEstadoAtual(option.state);
-    setSelectedModuleId(option.id);
+  async function handleRegister() {
+    const response = await fetch(`${API_URL}/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: usuario, password: senha }),
+    });
+    const data = await response.json();
+    console.log("Usuário registrado:", data);
   }
 
   return (
     <ScrollView contentContainerStyle={styles.backgroundColor}>
-      <Text style={styles.title}>Entrar ao Modulargement</Text>
-      <Text style={styles.subtitle}>
-        Organize estudos, tarefas e receba dicas da IA
-      </Text>
-
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-      />
-
-      <TextInput
-        style={styles.input}
-        placeholder="Senha"
-        value={senha}
-        onChangeText={setSenha}
-        secureTextEntry
-      />
-      <View style={styles.optionsRow}>
-        <TouchableOpacity>
-          <Text style={styles.link}>Esqueci minha senha</Text>
-        </TouchableOpacity>
-      </View>
-
-      <TouchableOpacity style={styles.button}>
-        <Text style={styles.buttonText}>Entrar</Text>
-      </TouchableOpacity>
-
-      <Text style={styles.or}>ou</Text>
-      <Button title="Entrar com Google" onPress={handleGoogleSignIn} />
-
-      {auth && (
-        <View style={styles.moduleContainer}>
-          <Text style={styles.sectionTitle}>Bem-vindo, {auth.user.name}</Text>
-          <Text style={styles.sectionSubtitle}>
-            Escolha um módulo para personalizar sua tela.
+      {userInfo ? (
+        <Text style={styles.success}>Bem-vindo, {userInfo.username}!</Text>
+      ) : (
+        <>
+          <Text style={styles.title}>Entrar ao Modulargement</Text>
+          <Text style={styles.subtitle}>
+            Organize estudos, tarefas e receba dicas da IA
           </Text>
-          <ModuleSelector
-            options={modulosDisponiveis}
-            selectedId={selectedModuleId}
-            onSelect={handleSelectModule}
-          />
-          <View style={styles.screenWrapper}>{estadoAtual.renderizar()}</View>
-        </View>
-      )}
 
-      <TouchableOpacity>
-        <Text style={styles.link}>Não tem conta? Criar conta</Text>
-      </TouchableOpacity>
+          <TextInput
+            style={styles.input}
+            placeholder="Usuário"
+            value={usuario}
+            onChangeText={setUsuario}
+          />
+
+          <TextInput
+            style={styles.input}
+            placeholder="Senha"
+            value={senha}
+            onChangeText={setSenha}
+            secureTextEntry
+          />
+
+          <TouchableOpacity style={styles.button} onPress={handleLogin}>
+            <Text style={styles.buttonText}>Entrar</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.button} onPress={handleRegister}>
+            <Text style={styles.buttonText}>Criar conta</Text>
+          </TouchableOpacity>
+        </>
+      )}
     </ScrollView>
   );
 }
@@ -184,5 +199,16 @@ const styles = StyleSheet.create({
   },
   screenWrapper: {
     marginTop: 16,
+  },
+  success: {
+    color: "green",
+    fontSize: 16,
+    marginTop: 12,
+    fontWeight: "bold",
+  },
+  error: {
+    color: "red",
+    fontSize: 14,
+    marginTop: 8,
   },
 });
